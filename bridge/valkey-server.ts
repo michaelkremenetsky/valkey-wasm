@@ -118,11 +118,16 @@ export class ValkeyServer {
 
   private step(): void {
     if (this.closed) return;
+    let processed = 0;
     try {
-      this.instance.exports.rk_step();
+      processed = this.instance.exports.rk_step();
     } catch (e) {
       console.error('[valkey-wasm] rk_step threw:', e);
     }
+    // aeProcessEvents runs beforeSleep, which writes queued replies, before it
+    // polls. Replies to commands handled in this pass are only written on the
+    // next pass, so run it now instead of waiting for the periodic timer.
+    if (processed > 0) this.scheduleStep();
   }
 
   private hostImports(): HostImports {
